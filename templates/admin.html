@@ -6,6 +6,43 @@
     <title>Document</title>
 </head>
 <body>
+    <button onclick="window.location.href='/admin/listing'">Add Game Listing</button>
+
+    <table border="1">
+        <thead>
+            <tr>
+                <th>Game Name</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Description</th>
+                <th>Image URL</th>
+                <th>Created At</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for game in game_listings %}
+            <tr>
+                <td>{{ game[1] }}</td>
+                <td>{{ game[2] }}</td>
+                <td>{{ game[4] }}</td>
+                <td>{{ game[3] }}</td>
+                <td><img src="{{ game[6] }}" alt="Game Image" width="100"></td>
+                <td>{{ game[7] }}</td>
+                <td>
+                   <button type="button"><a href="{{ url_for('edit_listing', game_id=game[0]) }}">Edit</a></button>
+                </td>
+                <td>
+                    <form method="POST" action="{{ url_for('delete_listing', game_id=game[0]) }}">
+                        <input type="submit" value="Delete">
+                    </form>
+                </td>
+            </tr>
+           
+            {% endfor %}
+        </tbody>
+    </table>   
+    <button onclick="window.location.href='/logout'">Logout</button>
+    <button ><a href = "{{ url_for('dashboard')}}">Back to Dashboard</a></button> 
     
 </body>
 </html>
