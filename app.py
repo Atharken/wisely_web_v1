@@ -3,7 +3,7 @@ import razorpay
 from dotenv import load_dotenv
 import os
 from werkzeug.security import generate_password_hash,check_password_hash
-from database_services import create_admin,register_user,verify_user
+from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing
 
 load_dotenv()
 
@@ -61,6 +61,63 @@ def register():
 
     return render_template('register.html')
 
+@app.route('/logout')
+def logout():
+    session.clear()
+    return redirect(url_for('login'))
+
+@app.route('/admin', methods=['GET'])
+def admin():
+    if 'user_id' in session and session['role'] == 'admin':
+
+        game_listings = get_all_game_listings()
+        return render_template('admin.html', game_listings=game_listings)
+    return redirect(url_for('login'))
+
+
+@app.route('/admin/listing', methods=['GET', 'POST'])
+def admin_listing():
+
+    if 'user_id' not in session or session.get('role') != 'admin':
+        return redirect(url_for('login'))
+
+    if request.method == 'POST':
+        game_name = request.form.get('game_name')
+        category = request.form.get('category')
+        description = request.form.get('description')
+        price = request.form.get('price')
+        image_url = request.form.get('image_url')
+
+        add_game_listing(game_name, category, price, description, image_url)
+
+        return redirect(url_for('admin'))
+
+    return render_template('game_listing.html')
+
+@app.route('/admin/edit/<int:game_id>', methods=['GET', 'POST'])
+def edit_listing(game_id):
+    if 'user_id' not in session or session.get('role') != 'admin':
+        return redirect(url_for('login'))
+
+    if request.method == 'POST':
+        game_name = request.form.get('game_name')
+        category = request.form.get('category')
+        description = request.form.get('description')
+        price = request.form.get('price')
+        image = request.form.get('image_url')
+
+        edit_game_listing(game_id, game_name, category, price, description, image)
+
+        return redirect(url_for('admin'))
+
+    game_listing = get_game_listing_by_id(game_id)
+    return render_template('edit_listing.html', game_listing=game_listing)
+
+
+@app.route('/delete_listing/<int:game_id>', methods=['POST'])
+def delete_listing(game_id):
+    delete_game_listing(game_id)
+    return redirect(url_for('admin'))
 
 
 if __name__ == '__main__':
