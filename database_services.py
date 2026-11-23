@@ -1,0 +1,69 @@
+import os
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+
+from dotenv import load_dotenv
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from database import (
+    close_connection,
+    close_cursor,
+    connect_database,
+    cursor,
+    everything,
+    execute_cursor,
+)
+
+
+
+load_dotenv()
+
+def get_user_info(gmail):
+    query = "SELECT role, name FROM users WHERE gmail = %s"
+    values = (gmail,)
+    connection = connect_database()
+    cur = cursor(connection)
+    execute_cursor(cur, query, values)
+    result = cur.fetchone()
+    close_cursor(cur)
+    close_connection(connection)
+
+    if not result:
+        return None
+    return result[0]
+
+def create_admin(gmail: str, raw_password: str, name: str = "Admin"):
+    """Inserts an admin row with a hashed password."""
+    clean_gmail = (gmail or "").strip().lower()
+    hashed_pw = generate_password_hash(raw_password)
+    query = "INSERT INTO users (gmail, pass, role, name) VALUES (%s, %s, %s, %s)"
+    values = (clean_gmail, hashed_pw, "admin", name)
+    everything(query, values)
+
+def register_user(gmail, hashed_pass, name):
+    info = get_user_info(gmail)
+    if info:
+        return False, "User already exists"
+
+    query = "INSERT INTO users (gmail, pass, role, name) VALUES (%s, %s, %s, %s)"
+    values = (gmail, hashed_pass, "user", name.strip())
+    everything(query, values)
+    return True, "User registered successfully"
+
+def verify_user(gmail, password):
+    query = "SELECT pass, role, name FROM users WHERE gmail = %s"
+    values = (gmail,)
+    connection = connect_database()
+    cur = cursor(connection)
+    execute_cursor(cur, query, values)
+    result = cur.fetchone()
+    close_cursor(cur)
+    close_connection(connection)
+
+    if not result:
+        return False, "user not found"
+    if check_password_hash(result[0], password):
+      return True,result[1]
+
+    return False, "wrong password"
+
