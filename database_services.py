@@ -67,3 +67,39 @@ def verify_user(gmail, password):
 
     return False, "wrong password"
 
+def add_game_listing(game_name, category, price, description, image_url):
+    query = "INSERT INTO gamelisting (game_name, category, price, description, image) VALUES (%s, %s, %s, %s, %s)"
+    values = (game_name, category, price, description, image_url)
+    everything(query, values)
+
+
+def get_all_game_listings():
+    query = "SELECT * FROM gamelisting"
+    connection = connect_database()
+    cur = cursor(connection)
+    execute_cursor(cur, query)
+    results = cur.fetchall()
+    close_cursor(cur)
+    close_connection(connection)
+    return results
+
+def get_game_listing_by_id(game_id):
+    query = "SELECT * FROM gamelisting WHERE game_id = %s"
+    values = (game_id,)
+    connection = connect_database()
+    cur = cursor(connection)
+    execute_cursor(cur, query, values)
+    result = cur.fetchone()
+    close_cursor(cur)
+    close_connection(connection)
+    return result
+
+def edit_game_listing(game_id, game_name, category, price, description, image):
+    query = "UPDATE gamelisting SET game_name = %s, category = %s, price = %s, description = %s, image = %s WHERE game_id = %s"
+    values = (game_name, category, price, description, image, game_id)
+    everything(query, values)
+
+def delete_game_listing(game_id):
+    query = "DELETE FROM gamelisting WHERE game_id = %s"
+    values = (game_id,)
+    everything(query, values)
