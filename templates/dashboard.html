@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <h1>Welcome to the Dashboard</h1>
+    {% if role == 'admin' %}
+        <p>You are logged in as an admin.</p>
+        <button onclick="window.location.href='/admin'">Go to Admin Panel</button>
+  
+    {% endif %}
+</body>
+</html>
