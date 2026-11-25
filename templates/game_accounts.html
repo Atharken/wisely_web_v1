@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <h1>Game Accounts for Game ID: {{ game_id }}</h1>
+    {% if accounts %}
+        <ul>
+            {% for account in accounts %}
+                <li>Account: {{ account[2] }}, Password: {{ account[3] }} status : {{ account[4] }}</li>
+                <form method="POST" action="{{ url_for('delete_game_account_route', acc_id=account[0]) }}">
+                    <input type="submit" value="Delete">
+                </form>
+            {% endfor %}
+            
+        </ul>
+    {% else %}
+        <p>No accounts found for this game.</p>
+    {% endif %}
+    <button onclick="window.location.href='/admin'">Back to Admin Dashboard</button>
+
+    
+</body>
+</html>
