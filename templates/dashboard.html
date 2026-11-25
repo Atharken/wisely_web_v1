@@ -20,7 +20,7 @@
             <p>Category: {{ game[2] }}</p>
             <p>status: {{ game[5] }}</p>
             <p>Price: ₹{{ game[4] }}</p>
-            <button onclick="window.location.href=''">buy now</button>
+            <button><a href="/purchase/{{ game[0] }}">buy now</a></button>
         </div>
     {% endfor %}
     <button onclick="window.location.href='/logout'">Logout</button>
