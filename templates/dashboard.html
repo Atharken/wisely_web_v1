@@ -12,6 +12,17 @@
         <button onclick="window.location.href='/admin'">Go to Admin Panel</button>
   
     {% endif %}
+    {% for game in games %}
+        <div>
+            <img src="{{ game[6] }}" alt="{{ game[1] }}" width="200">
+            <h3>{{ game[1] }}</h3>
+            <p>description : {{ game[3] }}</p>
+            <p>Category: {{ game[2] }}</p>
+            <p>status: {{ game[5] }}</p>
+            <p>Price: ₹{{ game[4] }}</p>
+            <button onclick="window.location.href=''">buy now</button>
+        </div>
+    {% endfor %}
     <button onclick="window.location.href='/logout'">Logout</button>
 </body>
 </html>
