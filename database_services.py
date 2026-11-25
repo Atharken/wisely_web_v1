@@ -124,3 +124,13 @@ def delete_game_account(acc_id):
     query = "DELETE FROM game_accounts WHERE acc_id = %s"
     values = (acc_id,)
     everything(query, values)
+
+
+def check_available_acc():
+    acc = get_all_game_listings()
+
+    for i in acc:
+        pass
+            
+
+    
