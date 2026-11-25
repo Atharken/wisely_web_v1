@@ -3,7 +3,7 @@ import razorpay
 from dotenv import load_dotenv
 import os
 from werkzeug.security import generate_password_hash,check_password_hash
-from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing
+from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing,add_game_account,get_game_accounts,delete_game_account
 
 load_dotenv()
 
@@ -18,6 +18,10 @@ def dashboard():
 
     if 'user_id' in session and session['role'] == 'admin':
         return render_template('dashboard.html', role=session['role'])
+
+    if 'user_id' in session and session['role'] == 'user':
+        games = get_all_game_listings()
+        return render_template('dashboard.html', role=session['role'], games=games)
     return redirect(url_for('login'))
 
 
@@ -119,6 +123,30 @@ def delete_listing(game_id):
     delete_game_listing(game_id)
     return redirect(url_for('admin'))
 
+@app.route('/game_account/<int:game_id>', methods=['GET', 'POST'])
+def game_account(game_id):
+    if 'user_id' not in session or session.get('role') == 'user':
+        return redirect(url_for('login'))
+    if request.method == 'POST':
+        account = request.form.get('acc')
+        password = request.form.get('password')
+        add_game_account(game_id, account, password)
+        return redirect(url_for('admin'))
+    return render_template('add_game_acc.html', game_id=game_id)
+
+@app.route('/game_accounts/<int:game_id>', methods=['GET']) #to get game account saved in database
+def game_accounts(game_id):
+    if 'user_id' not in session or session.get('role') == 'user':
+        return redirect(url_for('login'))
+    accounts = get_game_accounts(game_id)
+    return render_template('game_accounts.html', accounts=accounts, game_id=game_id)
+
+@app.route('/delete_game_account/<int:acc_id>', methods=['POST'])
+def delete_game_account_route(acc_id):
+    if 'user_id' not in session or session.get('role') == 'user':
+        return redirect(url_for('/login'))
+    delete_game_account(acc_id)
+    return redirect(url_for('admin'))
 
 if __name__ == '__main__':
     app.run(debug=True)
