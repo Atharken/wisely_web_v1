@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 import os
 from werkzeug.security import generate_password_hash,check_password_hash
 from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing,add_game_account,get_game_accounts,delete_game_account
+from payment_database import save_order,save_payment
 
 load_dotenv()
 
@@ -12,6 +13,13 @@ temp_data = []
 app = Flask(__name__)
 
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY')
+
+rzp_id = os.getenv('RAZORPAY_KEY_ID')
+rzp_secret = os.getenv('RAZORPAY_KEY_SECRET')
+client = razorpay.Client(auth=(rzp_id, rzp_secret))
+
+print("Razorpay Key ID:", repr(rzp_id))
+print("Razorpay Key Secret:", repr(rzp_secret))
 
 @app.route('/')
 def dashboard():
@@ -134,6 +142,7 @@ def game_account(game_id):
         return redirect(url_for('admin'))
     return render_template('add_game_acc.html', game_id=game_id)
 
+
 @app.route('/game_accounts/<int:game_id>', methods=['GET']) #to get game account saved in database
 def game_accounts(game_id):
     if 'user_id' not in session or session.get('role') == 'user':
@@ -141,12 +150,55 @@ def game_accounts(game_id):
     accounts = get_game_accounts(game_id)
     return render_template('game_accounts.html', accounts=accounts, game_id=game_id)
 
+
 @app.route('/delete_game_account/<int:acc_id>', methods=['POST'])
 def delete_game_account_route(acc_id):
     if 'user_id' not in session or session.get('role') == 'user':
         return redirect(url_for('/login'))
     delete_game_account(acc_id)
     return redirect(url_for('admin'))
+
+@app.route('/purchase/<int:game_id>', methods=['GET', 'POST'])
+def purchase(game_id):
+    if 'user_id' not in session or session.get('role') != 'user':
+        return redirect(url_for('login'))
+
+    game_listing = get_game_listing_by_id(game_id)
+    if not game_listing:
+        return "Game listing not found", 404
+
+    if request.method == 'POST':
+        # Create a Razorpay order
+        amount = int(game_listing[3]) * 100  # Convert to paise
+        order_currency = 'INR'
+        order_receipt = f'order_rcptid_{game_id}'
+        notes = {'game_name': game_listing[1]}  # Optional notes
+
+        razorpay_order = client.order.create(dict(amount=amount, currency=order_currency, receipt=order_receipt, notes=notes))
+        razorpay_order_id = razorpay_order['id']
+
+        # Save the order to the database
+        save_order(session.get('gmail'), game_id, amount, razorpay_order_id)
+
+        return render_template('payment.html', game_listing=game_listing, razorpay_order_id=razorpay_order_id, rzp_id=rzp_id,user_info = session['user_id'])
+
+    return render_template('purchase.html', game_listing=game_listing)
+
+@app.route('/payment_success', methods=['POST'])
+def payment_success():
+    pipe = request.form.get('razorpay_payment_id')
+    order_id = request.form.get('razorpay_order_id')
+    signature = request.form.get('razorpay_signature')
+
+    payment_verification = client.utility.verify_payment_signature({
+        'razorpay_order_id': order_id,
+        'razorpay_payment_id': pipe,
+        'razorpay_signature': signature
+    })
+    if payment_verification:
+        return  render_template('payment_success.html', payment_id=pipe, order_id=order_id)
+    return "Payment verification failed", 400
+
 
 if __name__ == '__main__':
     app.run(debug=True)
