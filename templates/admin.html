@@ -36,6 +36,12 @@
                         <input type="submit" value="Delete">
                     </form>
                 </td>
+                <td>
+                    <button type="button"><a href="{{ url_for('game_account', game_id=game[0]) }}">Add Game Account</a></button>
+                </td>
+                <td>
+                    <button type="button"><a href="{{ url_for('game_accounts', game_id=game[0]) }}">View Game Accounts</a></button>
+                </td>
             </tr>
            
             {% endfor %}
