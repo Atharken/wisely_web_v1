@@ -103,3 +103,24 @@ def delete_game_listing(game_id):
     query = "DELETE FROM gamelisting WHERE game_id = %s"
     values = (game_id,)
     everything(query, values)
+
+def add_game_account(game_id, account, password):
+    query = "INSERT INTO game_accounts (game_id, account, pass) VALUES (%s, %s, %s)"
+    values = (game_id, account, password)
+    everything(query, values)
+
+def get_game_accounts(game_id):
+    query = "SELECT * FROM game_accounts WHERE game_id = %s"
+    values = (game_id,)
+    connection = connect_database()
+    cur = cursor(connection)
+    execute_cursor(cur, query, values)
+    results = cur.fetchall()
+    close_cursor(cur)
+    close_connection(connection)
+    return results
+
+def delete_game_account(acc_id):
+    query = "DELETE FROM game_accounts WHERE acc_id = %s"
+    values = (acc_id,)
+    everything(query, values)
