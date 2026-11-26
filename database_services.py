@@ -124,3 +124,28 @@ def delete_game_account(acc_id):
     query = "DELETE FROM game_accounts WHERE acc_id = %s"
     values = (acc_id,)
     everything(query, values)
+
+
+def check_available_acc():
+    acc = get_all_game_listings()
+    
+    
+
+    for i in acc:
+        x = True 
+        for j in get_game_accounts(i[0]):
+            if j[4] == "available":
+                x = True
+            else:
+                game_listing_availibility(i[0])
+
+            
+
+def game_listing_availibility(game_id):
+
+    query = "UPDATE gamelisting SET status = %s WHERE game_id = %s"
+
+    values = ("unavailable",game_id)
+
+    everything(query,values)
+    

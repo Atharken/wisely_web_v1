@@ -3,7 +3,7 @@ import razorpay
 from dotenv import load_dotenv
 import os
 from werkzeug.security import generate_password_hash,check_password_hash
-from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing,add_game_account,get_game_accounts,delete_game_account
+from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing,add_game_account,get_game_accounts,delete_game_account,check_available_acc
 from payment_database import save_order,save_payment
 
 load_dotenv()
@@ -29,6 +29,9 @@ def dashboard():
 
     if 'user_id' in session and session['role'] == 'user':
         games = get_all_game_listings()
+        check_available_acc()
+    
+
         return render_template('dashboard.html', role=session['role'], games=games)
     return redirect(url_for('login'))
 
@@ -169,35 +172,45 @@ def purchase(game_id):
 
     if request.method == 'POST':
         # Create a Razorpay order
-        amount = int(game_listing[3]) * 100  # Convert to paise
+        amount = int(game_listing[4]) * 100  # Convert to paise
         order_currency = 'INR'
         order_receipt = f'order_rcptid_{game_id}'
         notes = {'game_name': game_listing[1]}  # Optional notes
 
         razorpay_order = client.order.create(dict(amount=amount, currency=order_currency, receipt=order_receipt, notes=notes))
-        razorpay_order_id = razorpay_order['id']
+        session['razorpay_order_id'] = razorpay_order['id']
+        print("Razorpay Order ID:", session['razorpay_order_id'])
 
         # Save the order to the database
-        save_order(session.get('gmail'), game_id, amount, razorpay_order_id)
+        save_order(session.get('user_id'), game_id, amount, session['razorpay_order_id'])
 
-        return render_template('payment.html', game_listing=game_listing, razorpay_order_id=razorpay_order_id, rzp_id=rzp_id,user_info = session['user_id'])
+        return render_template('purchase.html', game_listing=game_listing, razorpay_order_id=session['razorpay_order_id'], rzp_id=rzp_id,user_info = session['user_id'])
 
     return render_template('purchase.html', game_listing=game_listing)
 
 @app.route('/payment_success', methods=['POST'])
 def payment_success():
-    pipe = request.form.get('razorpay_payment_id')
-    order_id = request.form.get('razorpay_order_id')
-    signature = request.form.get('razorpay_signature')
+    data = request.get_json()
+    pipe = data.get('razorpay_payment_id')
+    order_id = data.get('razorpay_order_id')
+    signature = data.get('razorpay_signature')
 
-    payment_verification = client.utility.verify_payment_signature({
+    print("Received payment data:", data)
+
+    try:
+        payment_verification = client.utility.verify_payment_signature({
         'razorpay_order_id': order_id,
         'razorpay_payment_id': pipe,
         'razorpay_signature': signature
     })
-    if payment_verification:
-        return  render_template('payment_success.html', payment_id=pipe, order_id=order_id)
-    return "Payment verification failed", 400
+        
+        save_payment( order_id,pipe,signature)
+        print("Payment verified successfully")
+        return redirect(url_for('dashboard'))
+    except razorpay.errors.SignatureVerificationError:
+        print("Payment verification failed")
+        return "Payment verification failed", 400
+
 
 
 if __name__ == '__main__':
