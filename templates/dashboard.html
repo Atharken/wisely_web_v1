@@ -20,9 +20,11 @@
             <p>Category: {{ game[2] }}</p>
             <p>status: {{ game[5] }}</p>
             <p>Price: ₹{{ game[4] }}</p>
+            {% if game[5] == 'available' %}
             <form action="{{ url_for('purchase', game_id=game[0]) }}" method="POST">
               <button type="submit">Buy Now</button>
             </form>
+            {% endif %}
         </div>
     {% endfor %}
     <button onclick="window.location.href='/logout'">Logout</button>
