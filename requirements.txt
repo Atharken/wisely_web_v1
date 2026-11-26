@@ -14,3 +14,5 @@ flask-login
 razorpay
 
 email-validator
+
+
