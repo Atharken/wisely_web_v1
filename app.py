@@ -3,8 +3,8 @@ import razorpay
 from dotenv import load_dotenv
 import os
 from werkzeug.security import generate_password_hash,check_password_hash
-from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing,add_game_account,get_game_accounts,delete_game_account,check_available_acc
-from payment_database import save_order,save_payment
+from payment_database import save_order,save_payment,get_game_id_by_order,game_email
+from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing,add_game_account,get_game_accounts,delete_game_account,check_available_acc,give_available_acc_id,game_acc_sold,get_detail_by_acc_id
 
 load_dotenv()
 
@@ -28,8 +28,8 @@ def dashboard():
         return render_template('dashboard.html', role=session['role'])
 
     if 'user_id' in session and session['role'] == 'user':
-        games = get_all_game_listings()
         check_available_acc()
+        games = get_all_game_listings()
     
 
         return render_template('dashboard.html', role=session['role'], games=games)
@@ -88,6 +88,12 @@ def admin():
         game_listings = get_all_game_listings()
         return render_template('admin.html', game_listings=game_listings)
     return redirect(url_for('login'))
+
+@app.route('/forgot_password',methods = ["GET","POST"])
+def forget_password():
+    if request.method == 'POST':
+        gmail = request.form.get("gmail")
+    pass
 
 
 @app.route('/admin/listing', methods=['GET', 'POST'])
@@ -203,8 +209,12 @@ def payment_success():
         'razorpay_payment_id': pipe,
         'razorpay_signature': signature
     })
-        
-        save_payment( order_id,pipe,signature)
+        game_id = get_game_id_by_order(order_id)
+        acc_id = give_available_acc_id(game_id)
+        save_payment( acc_id,order_id,pipe,signature)
+        game_acc_sold(acc_id)
+        detail = get_detail_by_acc_id(acc_id)
+        game_email(session['user_id'],detail[2],detail[3])
         print("Payment verified successfully")
         return redirect(url_for('dashboard'))
     except razorpay.errors.SignatureVerificationError:
