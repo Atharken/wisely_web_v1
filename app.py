@@ -29,6 +29,7 @@ def dashboard():
 
     if 'user_id' in session and session['role'] == 'user':
         games = get_all_game_listings()
+        check_available_acc()
     
 
         return render_template('dashboard.html', role=session['role'], games=games)
