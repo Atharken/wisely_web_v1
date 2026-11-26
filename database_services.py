@@ -132,12 +132,18 @@ def check_available_acc():
     
 
     for i in acc:
-        x = True 
+        x = False 
         for j in get_game_accounts(i[0]):
             if j[4] == "available":
                 x = True
-            else:
-                game_listing_availibility(i[0])
+                break
+        if not x:        
+            game_listing_availibility(i[0])
+
+        if x == True and i[5] == "unavailable":
+            game_listing_availibility_true(i[0])
+                
+            
 
             
 
@@ -148,4 +154,46 @@ def game_listing_availibility(game_id):
     values = ("unavailable",game_id)
 
     everything(query,values)
-    
+
+
+def game_listing_availibility_true(game_id):
+
+    query = "UPDATE gamelisting SET status = %s  WHERE game_id = %s"
+
+    values = ("available",game_id)
+
+    everything(query,values)
+
+
+def give_available_acc_id(game_id):
+
+    #gives available 1 game acc_id
+
+    result = get_game_accounts(game_id)
+
+    for i in result:
+        if i[4] == "available":
+            return i[0]
+
+
+
+def game_acc_sold(acc_id):
+
+    query = "UPDATE game_accounts SET status = %s WHERE acc_id = %s"
+
+    values = ("sold",acc_id)
+
+    everything(query,values)
+    print("acc sold")
+
+
+def get_detail_by_acc_id(acc_id):
+    query = "SELECT * FROM game_accounts WHERE acc_id = %s"
+    values = (acc_id,)
+    connection = connect_database()
+    cur = cursor(connection)
+    execute_cursor(cur, query, values)
+    result = cur.fetchone()
+    close_cursor(cur)
+    close_connection(connection)
+    return result
