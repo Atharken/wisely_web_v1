@@ -1,4 +1,4 @@
-from database import everything, connect_database, cursor, execute_cursor, close_cursor, close_connection
+from database import everything, connect_database, cursor, everything2, execute_cursor, close_cursor, close_connection
 import smtplib
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -19,7 +19,8 @@ def otp(gmail,purpose):
 
     otp = str(secrets.randbelow(900000) + 100000)
 
-    expiry = save_otp(gmail, otp, purpose)
+  
+    save_otp(gmail, otp, purpose)
     
     
     subject = "wisely_shop"
@@ -32,8 +33,8 @@ def otp(gmail,purpose):
 
     print("email has been sent")   
 
-    return otp,expiry #hashed otp 
 
+    
 
 def save_otp(email, otp, purpose):
 
@@ -62,3 +63,43 @@ def save_otp(email, otp, purpose):
 
     everything(query,values)
     return expiry
+
+
+def verify_otp(email, entered_otp, purpose):
+    query = """
+        SELECT otp_hash, expires_at
+        FROM email_verifications
+        WHERE email = %s AND purpose = %s
+    """
+    values = (email, purpose)
+    connection = connect_database()
+    cur = cursor(connection)
+    execute_cursor(cur, query, values)
+    result = cur.fetchone()
+    close_cursor(cur)
+    close_connection(connection)
+
+    if not result:
+        return False, "No OTP found for this email and purpose."
+
+    # Check if the OTP has expired
+    if datetime.now() > result[1]:
+        return False, "OTP has expired."
+
+    # Verify the entered OTP against the hashed OTP
+    if check_password_hash(result[0], entered_otp):
+        return True, "OTP verified successfully."
+    else:
+        return False, "Invalid OTP."
+
+
+gmail = "athar0462@gmail.com"
+otp(gmail, purpose="register")
+
+
+def remove_expired_otps():
+    query = """
+        DELETE FROM email_verifications
+        WHERE expires_at < NOW()
+    """
+    everything2(query)
