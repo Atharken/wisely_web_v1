@@ -9,23 +9,38 @@
     {% if error %}
     <p>{{ error }}</p>
     {% endif %}
+
+    {% if stage == "register" %}
     <form action="/register" method="post">
+        <input type="hidden" name="stage" value="register">
         <label for="name">Name:</label>
         <input type="text" id="name" name="name" required><br><br>
         <label for="gmail">Gmail:</label>
         <input type="email" id="gmail" name="gmail" required><br><br>
-        <label for="password">Password:</label>
-        <input type="password" id="password" name="password" required><br><br>
         <input type="submit" value="Register">
     </form>
 
-    {% if stage %}
+    {% endif %}
+
+    {% if stage == "verify" %}
 
     <form action = "/register" method = "POST">
+        <input type="hidden" name="stage" value="verify">
         <label for = "otp">otp</label>
         <input type = "text" id = "otp" name = "otp" required><br><br>
+        <button type = "submit">Verify OTP</button>
     </form>
-        <a href="/login">Already have an account? Login now </a>
     {% endif %}
+    
+    {% if stage == "set_password" %}
+    
+    <form action="/register" method="post">
+        <input type="hidden" name="stage" value="set_password">
+        <label for="password">Password:</label>
+        <input type="password" id="password" name="password" required><br><br>
+        <input type="submit" value="Verify OTP and Register">
+    </form>
+    {% endif %}
+    <a href="/login">Already have an account? Login now </a>
 </body>
 </html>
