@@ -3,10 +3,11 @@ import razorpay
 from dotenv import load_dotenv
 import os
 from werkzeug.security import generate_password_hash,check_password_hash
+from database import everything
 from payment_database import save_order,save_payment,get_game_id_by_order,game_email
 from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing,add_game_account,get_game_accounts,delete_game_account,check_available_acc,give_available_acc_id,game_acc_sold,get_detail_by_acc_id
 from datetime import datetime, timedelta, timezone
-from otp import otp
+from otp import otp,verify_otp,save_otp,remove_expired_otps
 
 
 load_dotenv()
@@ -103,30 +104,59 @@ def login():
 @app.route('/register', methods=['GET', 'POST'])  #register new user (checks if gmail already existed check pass len)
 def register():
     if request.method == "POST":
-        gmail = request.form.get("gmail")
-        password = request.form.get("password")
-        name = request.form.get("name")
+        remove_expired_otps()
+        stage = request.form.get("stage")
+
+
+        if stage == "register":
+            gmail = request.form.get("gmail")
+            x = get_user_info(gmail)
+            if x:
+                return render_template("forgot_password.html",error = "user already exists")
+
+            session['name'] = request.form.get("name")
+            session['pending_email'] = gmail
+            otp(gmail, purpose="register")
+            return render_template("forgot_password.html", stage="verify")
+
+        elif stage == "verify":
+
+            entered_otp = request.form.get("otp")
+
+            pending_email = session.get('pending_email')
+            if not pending_email:
+                return render_template("forgot_password.html", error="Session expired. Please start the registration process again.")
+
+            verified, message = verify_otp(pending_email, entered_otp, purpose="register")
+            if not verified:
+                return render_template("forgot_password.html", error=message)
+
+            stage = "set_password"
+            session['registration_verified'] = True
+            return render_template("forgot_password.html", stage="set_password")   
+
+        elif stage == "set_password":
+
+            if not session.get('registration_verified'):
+                return redirect(url_for('forget_password'))
+
+            hashed_password = generate_password_hash(request.form.get("password"))  # Hash the password
+
+            res = register_user(session['pending_email'], hashed_password, session.get('name'))
+            if res[0]:
+                session.pop('pending_email', None)
+                session.pop('name', None)
+                session.pop('registration_verified', None)
+                return redirect(url_for('login'))
+            else:
+                return render_template('forgot_password.html', error=res[1])
+
+    return render_template('forgot_password.html',stage = "register")
 
 
 
-        if len(password) < 6 or len(password) > 20:
-            return render_template("register.html",error = "password lenghth must be 6-20 words")
 
 
-        details = otp(gmail,purpose = "register") #here wee add otp 
-        hashed_password = generate_password_hash(password)  # Hash the password
-
-
-
-        # Register the user
-        res = register_user(gmail, hashed_password, name)
-
-        if res[0]: #here we verify otp 
-            return render_template("register.html",stage = True)
-        else:
-            return render_template('register.html', error=res[1])
-
-    return render_template('register.html',stage = False)
 
 
 
@@ -144,11 +174,98 @@ def admin():
         return render_template('admin.html', game_listings=game_listings)
     return redirect(url_for('login'))
 
-@app.route('/forgot_password',methods = ["GET","POST"])
+@app.route('/forgot_password', methods=["GET", "POST"])
 def forget_password():
-    if request.method == 'POST':
-        gmail = request.form.get("gmail")
-    
+
+
+    if request.method == "POST":
+        stage = request.form.get("stage")
+
+        # Stage 1: Send OTP
+        if stage == "forgot_password":
+            gmail = request.form.get("gmail")
+
+            x = get_user_info(gmail)
+            if not x:
+                return render_template(
+                    "forgot_password.html",
+                    stage="forgot_password",
+                    error="User does not exist"
+                )
+
+            session['pending_email'] = gmail
+            otp(gmail, purpose="reset_password")
+
+            return render_template(
+                "forgot_password.html",
+                stage="verify"
+            )
+
+        # Stage 2: Verify OTP
+        elif stage == "verify":
+            pending_email = session.get('pending_email')
+
+            if not pending_email:
+                return redirect(url_for('forget_password'))
+
+            entered_otp = request.form.get("otp")
+
+            verified, message = verify_otp(
+                pending_email,
+                entered_otp,
+                purpose="reset_password"
+            )
+
+            if not verified:
+                return render_template(
+                    "forgot_password.html",
+                    stage="verify",
+                    error=message
+                )
+
+            session['password_reset_verified'] = True
+
+            return render_template(
+                "forgot_password.html",
+                stage="set_password"
+            )
+
+        # Stage 3: Set new password
+        elif stage == "set_password":
+
+            if not session.get('password_reset_verified'):
+                return redirect(url_for('forget_password'))
+
+            pending_email = session.get('pending_email')
+
+            if not pending_email:
+                return redirect(url_for('forget_password'))
+
+            password = request.form.get("password")
+
+            if not password or len(password) < 6 or len(password) > 20:
+                return render_template(
+                    "forgot_password.html",
+                    stage="set_password",
+                    error="Password must be 6-20 characters"
+                )
+
+            hashed_password = generate_password_hash(password)
+
+            query = "UPDATE users SET pass = %s WHERE gmail = %s"
+            values = (hashed_password, pending_email)
+
+            everything(query, values)
+
+            session.pop('pending_email', None)
+            session.pop('password_reset_verified', None)
+
+            return redirect(url_for('login'))
+
+    return render_template(
+        "forgot_password.html",
+        stage="forgot_password"
+    )
 
 
 @app.route('/admin/listing', methods=['GET', 'POST'])           #list games(only admin can list game)
