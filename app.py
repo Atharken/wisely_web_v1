@@ -5,6 +5,9 @@ import os
 from werkzeug.security import generate_password_hash,check_password_hash
 from payment_database import save_order,save_payment,get_game_id_by_order,game_email
 from database_services import create_admin,register_user,verify_user,add_game_listing,get_all_game_listings,get_user_info,edit_game_listing,get_game_listing_by_id,delete_game_listing,add_game_account,get_game_accounts,delete_game_account,check_available_acc,give_available_acc_id,game_acc_sold,get_detail_by_acc_id
+from datetime import datetime, timedelta, timezone
+from otp import otp
+
 
 load_dotenv()
 
@@ -21,7 +24,7 @@ client = razorpay.Client(auth=(rzp_id, rzp_secret))
 print("Razorpay Key ID:", repr(rzp_id))
 print("Razorpay Key Secret:", repr(rzp_secret))
 
-@app.route('/')
+@app.route('/')             #dashboard (check for auth and authorization update listing and gateway to the admin panel)
 def dashboard():
 
     if 'user_id' in session and session['role'] == 'admin':
@@ -36,47 +39,99 @@ def dashboard():
     return redirect(url_for('login'))
 
 
-@app.route('/login', methods=['GET', 'POST'])
+                              
+
+@app.route('/login', methods=['GET', 'POST'])       #login(check for user existed stops brute force attack verify auth and authorization)
 def login():
+
+    if 'attempt' not in session:
+        session['attempt'] = 0
+
+    if 'locked_until' not in session:
+        session['locked_until'] = None
+
     if request.method == "POST":
         gmail = request.form.get("gmail")
         password = request.form.get("password")
 
-        verify = verify_user(gmail,password)
+        # Check lockout
+        if session['locked_until'] is not None:
+
+            locked_until = datetime.fromisoformat(session['locked_until'])
+
+            if datetime.now(timezone.utc) < locked_until:
+                # Still locked
+                return render_template(
+                    'login.html',
+                    error="Too many attempts. you have been locked for few minutes please try again later"
+                )
+
+            else:
+                session['attempt'] = 0
+                session['locked_until'] = None
+
+        verify = verify_user(gmail, password)
+
         if verify[0]:
             session['user_id'] = gmail
             session['role'] = verify[1]
+            session['attempt'] = 0
+            session['locked_until'] = None
 
             return redirect(url_for('dashboard'))
 
-        
+        else:
+            session['attempt'] += 1
 
+            if session['attempt'] >= 5:
+                session['locked_until'] = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
 
+                return render_template(
+                    'login.html',
+                    error="Too many attempts. Try again later."
+                )
 
+            return render_template(
+                'login.html',
+                error="Incorrect Gmail or password",
+                attempts=session['attempt']
+            )
 
     return render_template('login.html')
 
-@app.route('/register', methods=['GET', 'POST'])
+
+@app.route('/register', methods=['GET', 'POST'])  #register new user (checks if gmail already existed check pass len)
 def register():
     if request.method == "POST":
         gmail = request.form.get("gmail")
         password = request.form.get("password")
         name = request.form.get("name")
 
-        # Hash the password
-        hashed_password = generate_password_hash(password)
+
+
+        if len(password) < 6 or len(password) > 20:
+            return render_template("register.html",error = "password lenghth must be 6-20 words")
+
+
+        details = otp(gmail,purpose = "register") #here wee add otp 
+        hashed_password = generate_password_hash(password)  # Hash the password
+
+
 
         # Register the user
         res = register_user(gmail, hashed_password, name)
 
-        if res[0]:
-            return redirect(url_for('login'))
+        if res[0]: #here we verify otp 
+            return render_template("register.html",stage = True)
         else:
             return render_template('register.html', error=res[1])
 
-    return render_template('register.html')
+    return render_template('register.html',stage = False)
 
-@app.route('/logout')
+
+
+
+@app.route('/logout')           #logoout
 def logout():
     session.clear()
     return redirect(url_for('login'))
@@ -93,10 +148,10 @@ def admin():
 def forget_password():
     if request.method == 'POST':
         gmail = request.form.get("gmail")
-    pass
+    
 
 
-@app.route('/admin/listing', methods=['GET', 'POST'])
+@app.route('/admin/listing', methods=['GET', 'POST'])           #list games(only admin can list game)
 def admin_listing():
 
     if 'user_id' not in session or session.get('role') != 'admin':
@@ -115,7 +170,7 @@ def admin_listing():
 
     return render_template('game_listing.html')
 
-@app.route('/admin/edit/<int:game_id>', methods=['GET', 'POST'])
+@app.route('/admin/edit/<int:game_id>', methods=['GET', 'POST'])           #edit listed games
 def edit_listing(game_id):
     if 'user_id' not in session or session.get('role') != 'admin':
         return redirect(url_for('login'))
@@ -135,12 +190,12 @@ def edit_listing(game_id):
     return render_template('edit_listing.html', game_listing=game_listing)
 
 
-@app.route('/delete_listing/<int:game_id>', methods=['POST'])
+@app.route('/delete_listing/<int:game_id>', methods=['POST'])       #delete listed games
 def delete_listing(game_id):
     delete_game_listing(game_id)
     return redirect(url_for('admin'))
 
-@app.route('/game_account/<int:game_id>', methods=['GET', 'POST'])
+@app.route('/game_account/<int:game_id>', methods=['GET', 'POST'])      #add game account the listed game
 def game_account(game_id):
     if 'user_id' not in session or session.get('role') == 'user':
         return redirect(url_for('login'))
@@ -152,7 +207,7 @@ def game_account(game_id):
     return render_template('add_game_acc.html', game_id=game_id)
 
 
-@app.route('/game_accounts/<int:game_id>', methods=['GET']) #to get game account saved in database
+@app.route('/game_accounts/<int:game_id>', methods=['GET'])     #shows all the game accounts for the listed game
 def game_accounts(game_id):
     if 'user_id' not in session or session.get('role') == 'user':
         return redirect(url_for('login'))
@@ -160,14 +215,14 @@ def game_accounts(game_id):
     return render_template('game_accounts.html', accounts=accounts, game_id=game_id)
 
 
-@app.route('/delete_game_account/<int:acc_id>', methods=['POST'])
+@app.route('/delete_game_account/<int:acc_id>', methods=['POST'])       #delete game account for a perticular listiing 
 def delete_game_account_route(acc_id):
     if 'user_id' not in session or session.get('role') == 'user':
         return redirect(url_for('/login'))
     delete_game_account(acc_id)
     return redirect(url_for('admin'))
 
-@app.route('/purchase/<int:game_id>', methods=['GET', 'POST'])
+@app.route('/purchase/<int:game_id>', methods=['GET', 'POST'])      #render purchase page create order id 
 def purchase(game_id):
     if 'user_id' not in session or session.get('role') != 'user':
         return redirect(url_for('login'))
@@ -194,7 +249,7 @@ def purchase(game_id):
 
     return render_template('purchase.html', game_listing=game_listing)
 
-@app.route('/payment_success', methods=['POST'])
+@app.route('/payment_success', methods=['POST'])        #payment verify (weather payment is succeded or not)
 def payment_success():
     data = request.get_json()
     pipe = data.get('razorpay_payment_id')
@@ -225,3 +280,11 @@ def payment_success():
 
 if __name__ == '__main__':
     app.run(debug=True)
+
+
+
+
+
+
+
+#what to do next add otp which should be hashed and saved in the database 
