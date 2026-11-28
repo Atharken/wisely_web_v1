@@ -54,5 +54,13 @@ def everything(query,values):
     close_cursor(cur)
     close_connection(connection)
 
+def everything2(query):
+    connection = connect_database()
+    cur = cursor(connection)
+    execute_cursor(cur,query)
+    commit(connection)
+    close_cursor(cur)
+    close_connection(connection)
+
 
 connect_database()
