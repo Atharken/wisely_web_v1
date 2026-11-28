@@ -37,7 +37,15 @@
     <form action="/register" method="post">
         <input type="hidden" name="stage" value="set_password">
         <label for="password">Password:</label>
-        <input type="password" id="password" name="password" required><br><br>
+        <input
+                type="password"
+                id="password"
+                name="password"
+                minlength="6"
+                maxlength="20"
+                required
+            >
+<br><br>
         <input type="submit" value="Verify OTP and Register">
     </form>
     {% endif %}
