@@ -101,58 +101,121 @@ def login():
     return render_template('login.html')
 
 
-@app.route('/register', methods=['GET', 'POST'])  #register new user (checks if gmail already existed check pass len)
+@app.route('/register', methods=['GET', 'POST'])
 def register():
+
     if request.method == "POST":
         remove_expired_otps()
         stage = request.form.get("stage")
 
-
+        # Stage 1: Register details and send OTP
         if stage == "register":
             gmail = request.form.get("gmail")
+            name = request.form.get("name")
+
             x = get_user_info(gmail)
             if x:
-                return render_template("forgot_password.html",error = "user already exists")
+                return render_template(
+                    "register.html",
+                    stage="register",
+                    error="User already exists"
+                )
 
-            session['name'] = request.form.get("name")
+            session['name'] = name
             session['pending_email'] = gmail
-            otp(gmail, purpose="register")
-            return render_template("forgot_password.html", stage="verify")
 
+            otp(gmail, purpose="register")
+
+            return render_template(
+                "register.html",
+                stage="verify"
+            )
+
+        # Stage 2: Verify OTP
         elif stage == "verify":
+            pending_email = session.get('pending_email')
+
+            if not pending_email:
+                return render_template(
+                    "register.html",
+                    stage="register",
+                    error="Session expired. Please register again."
+                )
 
             entered_otp = request.form.get("otp")
 
-            pending_email = session.get('pending_email')
-            if not pending_email:
-                return render_template("forgot_password.html", error="Session expired. Please start the registration process again.")
+            verified, message = verify_otp(
+                pending_email,
+                entered_otp,
+                purpose="register"
+            )
 
-            verified, message = verify_otp(pending_email, entered_otp, purpose="register")
             if not verified:
-                return render_template("forgot_password.html", error=message)
+                return render_template(
+                    "register.html",
+                    stage="verify",
+                    error=message
+                )
 
-            stage = "set_password"
             session['registration_verified'] = True
-            return render_template("forgot_password.html", stage="set_password")   
 
+            return render_template(
+                "register.html",
+                stage="set_password"
+            )
+
+        # Stage 3: Set password and create account
         elif stage == "set_password":
 
             if not session.get('registration_verified'):
-                return redirect(url_for('forget_password'))
+                return redirect(url_for('register'))
 
-            hashed_password = generate_password_hash(request.form.get("password"))  # Hash the password
+            pending_email = session.get('pending_email')
+            name = session.get('name')
 
-            res = register_user(session['pending_email'], hashed_password, session.get('name'))
+            if not pending_email or not name:
+                return redirect(url_for('register'))
+
+            password = request.form.get("password")
+
+            if not password or len(password) < 6 or len(password) > 20:
+                return render_template(
+                    "register.html",
+                    stage="set_password",
+                    error="Password must be 6-20 characters"
+                )
+
+            hashed_password = generate_password_hash(password)
+
+            res = register_user(
+                pending_email,
+                hashed_password,
+                name
+            )
+
             if res[0]:
                 session.pop('pending_email', None)
                 session.pop('name', None)
                 session.pop('registration_verified', None)
+
                 return redirect(url_for('login'))
-            else:
-                return render_template('forgot_password.html', error=res[1])
 
-    return render_template('forgot_password.html',stage = "register")
+            return render_template(
+                "register.html",
+                stage="set_password",
+                error=res[1]
+            )
+        else:
+            return render_template(
+                "register.html",
+                stage="register",
+                error="Invalid registration step. Please try again."
+            )
 
+    return render_template(
+        'register.html',
+        stage="register"
+    )
 
 
 
